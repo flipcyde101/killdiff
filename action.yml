@@ -1,0 +1,30 @@
+name: "killdiff PR Mutation Gate"
+description: "Run zero-config diff-only mutation testing on changed PR lines to catch hollow AI-generated tests."
+inputs:
+  range:
+    description: "Git diff range (default: origin/main...HEAD)"
+    required: false
+    default: "origin/main...HEAD"
+  max-mutants:
+    description: "Maximum mutants to evaluate per run"
+    required: false
+    default: "25"
+  fail-under:
+    description: "Minimum mutation score percentage (0-100) to pass CI"
+    required: false
+    default: "80"
+  test-cmd:
+    description: "Optional custom test command override"
+    required: false
+    default: ""
+runs:
+  using: "composite"
+  steps:
+    - name: Run killdiff
+      shell: bash
+      run: |
+        ARGS="${{ inputs.range }} --max ${{ inputs.max-mutants }} --fail-under ${{ inputs.fail-under }} --markdown"
+        if [ -n "${{ inputs.test-cmd }}" ]; then
+          ARGS="$ARGS --cmd \"${{ inputs.test-cmd }}\""
+        fi
+        eval npx -y killdiff $ARGS
