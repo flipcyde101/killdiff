@@ -1,7 +1,7 @@
 import { readFileSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { getGitDiffHunks } from "./git/diff.js";
+import { getGitDiffHunks, resolveContainedPath, validateGitRange } from "./git/diff.js";
 import { generateMutantsForFile } from "./mutate/operators.js";
 import { detectTestCommand } from "./runner/detect.js";
 import { runMutationSuite } from "./runner/sandbox.js";
@@ -41,7 +41,7 @@ Options:
 
 function requireVal(argv: string[], i: number, flag: string): string {
   const v = argv[i + 1];
-  if (!v || v.startsWith("-")) throw new Error(`Missing value for ${flag}`);
+  if (!v || v.trim().startsWith("-")) throw new Error(`Missing value for ${flag}`);
   return v;
 }
 
@@ -53,44 +53,66 @@ export function parseCliArgs(argv: string[]): ParsedCliArgs {
     format: "terminal",
   };
 
+  let explicitFormat = false;
+  let explicitDemo = false;
+  let explicitMcp = false;
+  let explicitRunOption = false;
+
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === "-h" || arg === "--help") {
       parsed.mode = "help";
       return parsed;
     } else if (arg === "mcp") {
+      explicitMcp = true;
       parsed.mode = "mcp";
     } else if (arg === "--demo") {
+      explicitDemo = true;
       parsed.mode = "demo";
     } else if (arg === "--json") {
+      explicitFormat = true;
       parsed.format = "json";
     } else if (arg === "--markdown") {
+      explicitFormat = true;
       parsed.format = "markdown";
     } else if (arg === "--sarif") {
+      explicitFormat = true;
       parsed.format = "sarif";
     } else if (arg === "--cmd") {
-      parsed.testCmd = requireVal(argv, i, "--cmd");
+      const cmd = requireVal(argv, i, "--cmd").trim();
+      if (!cmd) throw new Error("--cmd must be a non-empty command");
+      parsed.testCmd = cmd;
+      explicitRunOption = true;
       i++;
     } else if (arg === "--max") {
       const n = Number(requireVal(argv, i, "--max"));
       if (!Number.isInteger(n) || n < 1 || n > 500) throw new Error("--max must be an integer 1..500");
       parsed.maxMutants = n;
+      explicitRunOption = true;
       i++;
     } else if (arg === "--concurrency") {
       const n = Number(requireVal(argv, i, "--concurrency"));
       if (!Number.isInteger(n) || n < 1 || n > 16) throw new Error("--concurrency must be an integer 1..16");
       parsed.concurrency = n;
+      explicitRunOption = true;
       i++;
     } else if (arg === "--fail-under") {
       const n = Number(requireVal(argv, i, "--fail-under"));
       if (!Number.isFinite(n) || n < 0 || n > 100) throw new Error("--fail-under must be 0..100");
       parsed.failUnder = n;
+      explicitRunOption = true;
       i++;
-    } else if (!arg.startsWith("-") && !parsed.range) {
-      parsed.range = arg;
+    } else if (!arg.trim().startsWith("-") && !parsed.range) {
+      const validated = validateGitRange(arg);
+      if (!validated) throw new Error("Git range cannot be empty");
+      parsed.range = validated;
     } else {
       throw new Error(`Unknown argument "${arg}". Run \`killdiff --help\`.`);
     }
+  }
+
+  if (explicitMcp && (explicitDemo || explicitFormat || explicitRunOption || parsed.range)) {
+    throw new Error("`killdiff mcp` cannot be combined with CLI run/format options or a git range.");
   }
 
   return parsed;
@@ -117,7 +139,7 @@ async function main(): Promise<void> {
           const mutants: Mutant[] = [];
           let nextId = 1;
           for (const h of hunks) {
-            const src = readFileSync(resolve(repoDir, h.filePath), "utf8");
+            const src = readFileSync(resolveContainedPath(repoDir, h.filePath), "utf8");
             const list = generateMutantsForFile(h.filePath, src, h.changedLines, nextId);
             nextId += list.length;
             mutants.push(...list);

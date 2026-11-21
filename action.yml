@@ -22,9 +22,19 @@ runs:
   steps:
     - name: Run killdiff
       shell: bash
+      env:
+        INPUT_RANGE: ${{ inputs.range }}
+        INPUT_MAX_MUTANTS: ${{ inputs.max-mutants }}
+        INPUT_FAIL_UNDER: ${{ inputs.fail-under }}
+        INPUT_TEST_CMD: ${{ inputs.test-cmd }}
       run: |
-        ARGS="${{ inputs.range }} --max ${{ inputs.max-mutants }} --fail-under ${{ inputs.fail-under }} --markdown"
-        if [ -n "${{ inputs.test-cmd }}" ]; then
-          ARGS="$ARGS --cmd \"${{ inputs.test-cmd }}\""
+        set -euo pipefail
+        args=()
+        if [ -n "$INPUT_RANGE" ]; then
+          args+=("$INPUT_RANGE")
         fi
-        eval npx -y killdiff $ARGS
+        args+=(--max "$INPUT_MAX_MUTANTS" --fail-under "$INPUT_FAIL_UNDER" --markdown)
+        if [ -n "$INPUT_TEST_CMD" ]; then
+          args+=(--cmd "$INPUT_TEST_CMD")
+        fi
+        npx -y killdiff "${args[@]}"

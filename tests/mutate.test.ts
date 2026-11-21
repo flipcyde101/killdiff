@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { generateMutantsForFile } from "../src/mutate/operators.js";
 
 describe("comment/string-aware polyglot mutator (Review Focus #1)", () => {
-  it("mutates boundary, equality, boolean, logical, arithmetic, and early returns ONLY on changed lines", () => {
+  it("mutates boundary, equality, boolean, logical, and arithmetic operators ONLY on changed lines", () => {
     const source = [
       'import { foo } from "./foo";',
       "export function authorize(age: number, active: boolean) {",

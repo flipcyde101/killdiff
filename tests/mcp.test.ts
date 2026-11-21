@@ -29,7 +29,7 @@ describe("killdiff stdio MCP server (Review Focus #5)", () => {
         mutationScore: 66.7,
         results: [
           {
-            mutant: { id: 1, filePath: "src/auth.ts", line: 8, operator: "BOUNDARY", original: ">=", replacement: ">", lineText: "if (x >= 1)", mutatedLineText: "if (x > 1)" },
+            mutant: { id: 1, filePath: "src/auth.ts", line: 8, col: 6, operator: "BOUNDARY", original: ">=", replacement: ">", lineText: "if (x >= 1)", mutatedLineText: "if (x > 1)" },
             status: "SURVIVED",
             durationMs: 250,
           },

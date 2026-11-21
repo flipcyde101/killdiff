@@ -3,9 +3,7 @@ export type MutationOperatorKind =
   | "EQUALITY"
   | "LOGICAL"
   | "BOOLEAN"
-  | "ARITHMETIC"
-  | "CONDITIONAL"
-  | "EARLY_RETURN";
+  | "ARITHMETIC";
 
 export interface FileDiffHunk {
   filePath: string;
@@ -16,6 +14,7 @@ export interface Mutant {
   id: number;
   filePath: string;
   line: number;
+  col: number;
   operator: MutationOperatorKind;
   original: string;
   replacement: string;

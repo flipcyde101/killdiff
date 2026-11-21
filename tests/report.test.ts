@@ -14,12 +14,12 @@ const sampleReport: MutationReport = {
   mutationScore: 50,
   results: [
     {
-      mutant: { id: 1, filePath: "src/auth.ts", line: 12, operator: "BOUNDARY", original: ">=", replacement: ">", lineText: "if (age >= 18) return true;", mutatedLineText: "if (age > 18) return true;" },
+      mutant: { id: 1, filePath: "src/auth.ts", line: 12, col: 10, operator: "BOUNDARY", original: ">=", replacement: ">", lineText: "if (age >= 18) return true;", mutatedLineText: "if (age > 18) return true;" },
       status: "SURVIVED",
       durationMs: 380,
     },
     {
-      mutant: { id: 2, filePath: "src/auth.ts", line: 14, operator: "BOOLEAN", original: "true", replacement: "false", lineText: "return true;", mutatedLineText: "return false;" },
+      mutant: { id: 2, filePath: "src/auth.ts", line: 14, col: 7, operator: "BOOLEAN", original: "true", replacement: "false", lineText: "return true;", mutatedLineText: "return false;" },
       status: "KILLED",
       durationMs: 390,
     },

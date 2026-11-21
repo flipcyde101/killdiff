@@ -8,13 +8,13 @@
 
 ---
 
-## Catch Hollow AI Tests in 2 Seconds (Zero Setup)
+## Catch Hollow AI Tests in Seconds (Zero Setup)
 
 ```bash
 npx killdiff --demo
 ```
 
-Spins up a temporary git repo with an AI-authored PR (`src/auth.mjs` + hollow unit tests with 100% line coverage that pass completely), mutates only the changed diff lines in parallel isolated sandboxes, and flags every surviving logic bug where tests failed to fail.
+Spins up a temporary git repo with a simulated refund-approval PR (`src/auth.mjs` + weak unit tests that pass baseline), mutates only the changed diff lines in parallel isolated sandboxes, and flags every surviving logic bug where tests failed to fail (`25%` score: 3 killed, 9 survived out of 12 mutants).
 
 ---
 

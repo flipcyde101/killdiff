@@ -1,5 +1,14 @@
 import type { MutationReport } from "../types.js";
 
+function mdCodeSpan(text: string, escapeTablePipe = false): string {
+  const safe = escapeTablePipe ? text.replace(/\|/g, "\\|") : text;
+  const runs = safe.match(/`+/g);
+  const maxRun = runs ? Math.max(...runs.map((r) => r.length)) : 0;
+  const fence = "`".repeat(maxRun + 1);
+  const needsPad = safe.startsWith("`") || safe.endsWith("`");
+  return needsPad ? `${fence} ${safe} ${fence}` : `${fence}${safe}${fence}`;
+}
+
 export function formatTerminalReport(report: MutationReport): string {
   const lines: string[] = [
     `killdiff · range: ${report.range} · ${report.totalMutants} mutant(s) · ${(report.durationMs / 1000).toFixed(2)}s`,
@@ -27,7 +36,7 @@ export function formatMarkdownReport(report: MutationReport): string {
   const lines: string[] = [
     `### killdiff Mutation Report (${report.mutationScore}%)`,
     "",
-    `- **Range:** \`${report.range}\``,
+    `- **Range:** ${mdCodeSpan(report.range)}`,
     `- **Mutants:** ${report.killed}/${report.totalMutants} killed (${report.survived} survived, ${report.timedOut} timeout) in ${(report.durationMs / 1000).toFixed(2)}s`,
     "",
   ];
@@ -41,9 +50,8 @@ export function formatMarkdownReport(report: MutationReport): string {
   lines.push("|---|---:|---|---|---|");
   for (const s of survivors) {
     const m = s.mutant;
-    const escaped = m.lineText.replace(/\|/g, "\\|");
     lines.push(
-      `| \`${m.filePath}\` | ${m.line} | ${m.operator} | \`${m.original}\` -> \`${m.replacement}\` | \`${escaped}\` |`
+      `| ${mdCodeSpan(m.filePath, true)} | ${m.line} | ${m.operator} | ${mdCodeSpan(m.original, true)} -> ${mdCodeSpan(m.replacement, true)} | ${mdCodeSpan(m.lineText, true)} |`
     );
   }
   return lines.join("\n");
@@ -79,7 +87,7 @@ export function formatSarifReport(report: MutationReport): string {
             {
               physicalLocation: {
                 artifactLocation: { uri: s.mutant.filePath },
-                region: { startLine: s.mutant.line },
+                region: { startLine: s.mutant.line, startColumn: s.mutant.col + 1 },
               },
             },
           ],

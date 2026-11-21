@@ -2,19 +2,22 @@ import { spawn, spawnSync } from "node:child_process";
 import {
   cpSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
+import { resolveContainedPath } from "../git/diff.js";
 import type { Mutant, MutantRunResult, MutantStatus, MutationReport } from "../types.js";
 
 const HEAVY_DEPENDENCY_DIRS = new Set(["node_modules", ".venv", "venv", "target"]);
-const SKIP_COPY_DIRS = new Set([".git", "dist", "build", ".next", ".nuxt", "coverage", ".superpowers", "work"]);
+const SKIP_COPY_DIRS = new Set([".git", ".next", ".nuxt", "coverage", ".superpowers"]);
 
 export interface RunMutationSuiteOptions {
   repoDir: string;
@@ -64,45 +67,74 @@ function execShellCommand(
 
     let settled = false;
     let timedOut = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let killFallbackTimer: ReturnType<typeof setTimeout> | undefined;
+
     const finish = (code: number) => {
       if (settled) return;
       settled = true;
-      clearTimeout(timer);
+      if (timer) clearTimeout(timer);
+      if (killFallbackTimer) clearTimeout(killFallbackTimer);
       resolveRun({ exitCode: code, timedOut, durationMs: Date.now() - started });
     };
 
-    const timer = setTimeout(() => {
+    timer = setTimeout(() => {
       timedOut = true;
       killTreeSync(child.pid);
-      finish(124);
+      // Wait briefly for child exit so file handles release before sandbox cleanup
+      killFallbackTimer = setTimeout(() => finish(124), 400);
     }, timeoutMs);
 
     child.once("error", () => finish(1));
-    child.once("exit", (code) => finish(typeof code === "number" ? code : 1));
+    child.once("exit", (code) => finish(timedOut ? 124 : typeof code === "number" ? code : 1));
   });
 }
 
-function createIsolatedWorkspace(repoDir: string): string {
-  const sandboxDir = mkdtempSync(join(tmpdir(), "killdiff-box-"));
-  for (const entry of readdirSync(repoDir, { withFileTypes: true })) {
-    if (SKIP_COPY_DIRS.has(entry.name)) continue;
-    const src = join(repoDir, entry.name);
-    const dst = join(sandboxDir, entry.name);
-    if (entry.isDirectory() && HEAVY_DEPENDENCY_DIRS.has(entry.name)) {
+function copyTreeLinkingDeps(srcDir: string, dstDir: string, depth = 0): void {
+  for (const entry of readdirSync(srcDir, { withFileTypes: true })) {
+    if (depth === 0 && SKIP_COPY_DIRS.has(entry.name)) continue;
+    if (entry.name === ".git") continue;
+
+    const src = join(srcDir, entry.name);
+    const dst = join(dstDir, entry.name);
+
+    if (HEAVY_DEPENDENCY_DIRS.has(entry.name) && (entry.isDirectory() || entry.isSymbolicLink())) {
       try {
-        symlinkSync(src, dst, process.platform === "win32" ? "junction" : "dir");
+        const target = realpathSync(src);
+        symlinkSync(target, dst, process.platform === "win32" ? "junction" : "dir");
         continue;
       } catch {
         // fallback to copy if symlink/junction unavailable
       }
     }
+
+    if (entry.isDirectory() && depth < 3) {
+      mkdirSync(dst, { recursive: true });
+      copyTreeLinkingDeps(src, dst, depth + 1);
+      continue;
+    }
+
     cpSync(src, dst, { recursive: true });
   }
-  return sandboxDir;
 }
 
-function applyMutantToWorkspace(sandboxDir: string, mutant: Mutant): void {
-  const target = resolve(sandboxDir, mutant.filePath);
+function createIsolatedWorkspace(repoDir: string): string {
+  const sandboxDir = mkdtempSync(join(tmpdir(), "killdiff-box-"));
+  try {
+    copyTreeLinkingDeps(repoDir, sandboxDir, 0);
+    return sandboxDir;
+  } catch (err) {
+    try {
+      rmSync(sandboxDir, { recursive: true, force: true });
+    } catch {
+      // best effort cleanup
+    }
+    throw err;
+  }
+}
+
+export function applyMutantToWorkspace(sandboxDir: string, mutant: Mutant): void {
+  const target = resolveContainedPath(sandboxDir, mutant.filePath);
   const orig = readFileSync(target, "utf8");
   const eol = orig.includes("\r\n") ? "\r\n" : "\n";
   const lines = orig.split(/\r?\n/);
@@ -111,16 +143,18 @@ function applyMutantToWorkspace(sandboxDir: string, mutant: Mutant): void {
     throw new Error(`Mutant line ${mutant.line} out of bounds for ${mutant.filePath}`);
   }
   const line = lines[idx];
-  const pos = line.indexOf(mutant.original);
-  if (pos === -1) {
-    throw new Error(`Could not locate "${mutant.original}" on line ${mutant.line} of ${mutant.filePath}`);
+  const col = mutant.col;
+  if (col < 0 || line.slice(col, col + mutant.original.length) !== mutant.original) {
+    throw new Error(
+      `Could not locate "${mutant.original}" at ${mutant.filePath}:${mutant.line}:${col + 1}`
+    );
   }
-  lines[idx] = line.slice(0, pos) + mutant.replacement + line.slice(pos + mutant.original.length);
+  lines[idx] = line.slice(0, col) + mutant.replacement + line.slice(col + mutant.original.length);
   writeFileSync(target, lines.join(eol), "utf8");
 }
 
 async function removeDirSafe(dir: string): Promise<void> {
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 10; i++) {
     try {
       rmSync(dir, { recursive: true, force: true });
       if (!existsSync(dir)) return;
@@ -152,10 +186,11 @@ export async function runMutationSuite(opts: RunMutationSuiteOptions): Promise<M
     };
   }
 
-  // Review Focus #4: Verify baseline tests pass BEFORE mutating
-  const baselineSandbox = createIsolatedWorkspace(opts.repoDir);
+  // Verify baseline tests pass BEFORE mutating
+  let baselineSandbox: string | null = null;
   let baselineMs = 0;
   try {
+    baselineSandbox = createIsolatedWorkspace(opts.repoDir);
     const baseRun = await execShellCommand(opts.testCmd, baselineSandbox, opts.timeoutMs ?? 60_000);
     baselineMs = baseRun.durationMs;
     if (baseRun.timedOut || baseRun.exitCode !== 0) {
@@ -164,20 +199,24 @@ export async function runMutationSuite(opts: RunMutationSuiteOptions): Promise<M
       );
     }
   } finally {
-    await removeDirSafe(baselineSandbox);
+    if (baselineSandbox) {
+      await removeDirSafe(baselineSandbox);
+    }
   }
 
   const perMutantTimeout = opts.timeoutMs ?? Math.max(5_000, Math.round(baselineMs * 2.5));
   const results: MutantRunResult[] = new Array(selected.length);
   let cursor = 0;
+  let aborted = false;
 
   const worker = async (): Promise<void> => {
-    while (true) {
+    while (!aborted) {
       const idx = cursor++;
       if (idx >= selected.length) return;
       const mutant = selected[idx];
-      const sandbox = createIsolatedWorkspace(opts.repoDir);
+      let sandbox: string | null = null;
       try {
+        sandbox = createIsolatedWorkspace(opts.repoDir);
         applyMutantToWorkspace(sandbox, mutant);
         const run = await execShellCommand(opts.testCmd, sandbox, perMutantTimeout);
         const status: MutantStatus = run.timedOut
@@ -186,13 +225,24 @@ export async function runMutationSuite(opts: RunMutationSuiteOptions): Promise<M
             ? "KILLED"
             : "SURVIVED";
         results[idx] = { mutant, status, durationMs: run.durationMs };
+      } catch (err) {
+        aborted = true;
+        throw err;
       } finally {
-        await removeDirSafe(sandbox);
+        if (sandbox) {
+          await removeDirSafe(sandbox);
+        }
       }
     }
   };
 
-  await Promise.all(Array.from({ length: Math.min(concurrency, selected.length) }, () => worker()));
+  const settled = await Promise.allSettled(
+    Array.from({ length: Math.min(concurrency, selected.length) }, () => worker())
+  );
+  const firstRejection = settled.find((s): s is PromiseRejectedResult => s.status === "rejected");
+  if (firstRejection) {
+    throw firstRejection.reason;
+  }
 
   const timedOut = results.filter((r) => r.status === "TIMEOUT").length;
   const killed = results.filter((r) => r.status === "KILLED" || r.status === "TIMEOUT").length;
