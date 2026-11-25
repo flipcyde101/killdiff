@@ -5,6 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Node >=24](https://img.shields.io/badge/node-%3E%3D24.0.0-brightgreen.svg)](https://nodejs.org)
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-0-informational.svg)](#architecture)
+[![M8ven Score](https://m8ven.ai/badge/mcp/flipcyde101-killdiff-tsxqnm?v=9919948804fa98416da2350c0766881c)](https://m8ven.ai/mcp/flipcyde101-killdiff-tsxqnm?s=readme)
 
 [![Watch the 15-second killdiff demo](https://github.com/flipcyde101/killdiff/releases/download/v0.1.0/killdiff-poster.png)](https://github.com/flipcyde101/killdiff/releases/download/v0.1.0/killdiff-demo.mp4)
 
@@ -18,7 +19,7 @@
 npx killdiff --demo
 ```
 
-Spins up a temporary git repo with a simulated refund-approval PR (`src/auth.mjs` + weak unit tests that pass baseline), mutates only the changed diff lines in parallel isolated sandboxes, and flags every surviving logic bug where tests failed to fail (`25%` score: 3 killed, 9 survived out of 12 mutants).
+Spins up a temporary git repo with a simulated refund-approval PR (`src/auth.mjs` + weak unit tests that pass baseline), mutates only the changed diff lines in parallel isolated sandboxes, and reports the mutations the tests missed (`25%` score: 3 killed, 9 survived out of 12 mutants).
 
 ---
 
