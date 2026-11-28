@@ -1,0 +1,14 @@
+diff --git a/tests/launcher.test.ts b/tests/launcher.test.ts
+index 94452f3..4832ebc 100644
+--- a/tests/launcher.test.ts
++++ b/tests/launcher.test.ts
+@@ -140,9 +139,0 @@ describe("launcher & terminal HUD", () => {
+-  it("Fix #11: preserves explicit --port 4318 in wrap mode", () => {
+-    const explicit = parseArgs(["--port", "4318", "--", "claude"]);
+-    expect(explicit.port).toBe(4318);
+-    expect(explicit.portProvided).toBe(true);
+-
+-    const implicit = parseArgs(["--", "claude"]);
+-    expect(implicit.portProvided).toBe(false);
+-  });
+-

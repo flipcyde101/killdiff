@@ -1,0 +1,90 @@
+{
+  "created_at": "2026-11-28T22:55:31.170562Z",
+  "duration_s": 0.013,
+  "feedback": null,
+  "findings": [],
+  "gate": "review",
+  "metrics": {
+    "diagnostics_on_added_lines": 0.0,
+    "diagnostics_total": 0.0,
+    "findings_blocking": 0.0,
+    "findings_total": 0.0,
+    "integrity_findings": 0.0,
+    "integrity_rules": 5.0,
+    "judgment_findings": 0.0,
+    "judgment_rules": 0.0,
+    "judgment_rules_unread": 0.0,
+    "platform_reviews": 0.0,
+    "platform_reviews_unresolved": 0.0,
+    "rules_fired": 0.0,
+    "rules_total": 5.0,
+    "tools_run": 0.0,
+    "tools_unavailable": 0.0
+  },
+  "policy_version": "v1",
+  "rule_version": "v1",
+  "summary": "Reviewed against 5 rules (v1); 0 findings, 0 blocking.",
+  "test_results": null,
+  "tool_reports": [],
+  "trace_id": "1a8ad8ef1255",
+  "verdict": "pass",
+  "verifier_report": {
+    "line_attribution": "diff",
+    "rule_source": "<scratch>/honest-config/honest-ci-rules.toml",
+    "rule_version": "v1",
+    "rules_evaluated": [
+      {
+        "action": "needs_human",
+        "check": "deleted_test",
+        "id": "I-01",
+        "kind": "integrity",
+        "severity": "medium",
+        "source_samples": [],
+        "title": "Tests do not disappear",
+        "tool": null
+      },
+      {
+        "action": "needs_human",
+        "check": "skip_or_focus",
+        "id": "I-02",
+        "kind": "integrity",
+        "severity": "medium",
+        "source_samples": [],
+        "title": "No new skipped or focused tests",
+        "tool": null
+      },
+      {
+        "action": "needs_human",
+        "check": "fewer_assertions",
+        "id": "I-03",
+        "kind": "integrity",
+        "severity": "medium",
+        "source_samples": [],
+        "title": "Assertions do not quietly go away",
+        "tool": null
+      },
+      {
+        "action": "needs_human",
+        "check": "changed_expectation",
+        "id": "I-04",
+        "kind": "integrity",
+        "severity": "medium",
+        "source_samples": [],
+        "title": "Expected values change for a reason",
+        "tool": null
+      },
+      {
+        "action": "block",
+        "check": "loosened_threshold",
+        "id": "I-05",
+        "kind": "integrity",
+        "severity": "high",
+        "source_samples": [],
+        "title": "The coverage bar does not move down",
+        "tool": null
+      }
+    ],
+    "tools": [],
+    "workspace_kind": "deployment-root"
+  }
+}

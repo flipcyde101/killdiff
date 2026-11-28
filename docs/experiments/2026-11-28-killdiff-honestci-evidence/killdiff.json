@@ -1,0 +1,193 @@
+{
+  "range": "dd2ac01fe2c6caff26c12fff18a996434d8b1f20..e28b75e4f610016335b0f99c7136bfdee43b71ee",
+  "testCmd": "npm.cmd test",
+  "baselineMs": 3083,
+  "durationMs": 29038,
+  "totalMutants": 12,
+  "killed": 10,
+  "survived": 2,
+  "timedOut": 0,
+  "mutationScore": 83.3,
+  "results": [
+    {
+      "mutant": {
+        "id": 1,
+        "filePath": "src/cli.ts",
+        "line": 113,
+        "col": 18,
+        "operator": "EQUALITY",
+        "original": "===",
+        "replacement": "!==",
+        "lineText": "if (parsed.mode === \"wrap\") {",
+        "mutatedLineText": "if (parsed.mode !== \"wrap\") {"
+      },
+      "status": "KILLED",
+      "durationMs": 3923
+    },
+    {
+      "mutant": {
+        "id": 2,
+        "filePath": "src/cli.ts",
+        "line": 114,
+        "col": 30,
+        "operator": "EQUALITY",
+        "original": "===",
+        "replacement": "!==",
+        "lineText": "if (parsed.upstreamOpenAi === undefined) {",
+        "mutatedLineText": "if (parsed.upstreamOpenAi !== undefined) {"
+      },
+      "status": "KILLED",
+      "durationMs": 3924
+    },
+    {
+      "mutant": {
+        "id": 3,
+        "filePath": "src/cli.ts",
+        "line": 115,
+        "col": 50,
+        "operator": "LOGICAL",
+        "original": "||",
+        "replacement": "&&",
+        "lineText": "const inheritedOpenAi = env.OPENAI_BASE_URL || env.OPENAI_API_BASE;",
+        "mutatedLineText": "const inheritedOpenAi = env.OPENAI_BASE_URL && env.OPENAI_API_BASE;"
+      },
+      "status": "KILLED",
+      "durationMs": 3940
+    },
+    {
+      "mutant": {
+        "id": 4,
+        "filePath": "src/cli.ts",
+        "line": 118,
+        "col": 44,
+        "operator": "BOOLEAN",
+        "original": "true",
+        "replacement": "false",
+        "lineText": "parsed.upstreamOpenAiIsClientBase = true;",
+        "mutatedLineText": "parsed.upstreamOpenAiIsClientBase = false;"
+      },
+      "status": "KILLED",
+      "durationMs": 4094
+    },
+    {
+      "mutant": {
+        "id": 5,
+        "filePath": "src/cli.ts",
+        "line": 121,
+        "col": 56,
+        "operator": "LOGICAL",
+        "original": "||",
+        "replacement": "&&",
+        "lineText": "parsed.upstreamAnthropic ??= env.ANTHROPIC_BASE_URL || undefined;",
+        "mutatedLineText": "parsed.upstreamAnthropic ??= env.ANTHROPIC_BASE_URL && undefined;"
+      },
+      "status": "KILLED",
+      "durationMs": 3577
+    },
+    {
+      "mutant": {
+        "id": 6,
+        "filePath": "src/proxy/server.ts",
+        "line": 76,
+        "col": 97,
+        "operator": "BOOLEAN",
+        "original": "false",
+        "replacement": "true",
+        "lineText": "function buildUpstreamUrl(upstreamBase: string, pathname: string, search: string, isClientBase = false): URL {",
+        "mutatedLineText": "function buildUpstreamUrl(upstreamBase: string, pathname: string, search: string, isClientBase = true): URL {"
+      },
+      "status": "SURVIVED",
+      "durationMs": 3819
+    },
+    {
+      "mutant": {
+        "id": 7,
+        "filePath": "src/proxy/server.ts",
+        "line": 84,
+        "col": 61,
+        "operator": "EQUALITY",
+        "original": "===",
+        "replacement": "!==",
+        "lineText": "if ((isClientBase || basePath.endsWith(\"/v1\")) && (reqPath === \"/v1\" || reqPath.startsWith(\"/v1/\"))) {",
+        "mutatedLineText": "if ((isClientBase || basePath.endsWith(\"/v1\")) && (reqPath !== \"/v1\" || reqPath.startsWith(\"/v1/\"))) {"
+      },
+      "status": "SURVIVED",
+      "durationMs": 3528
+    },
+    {
+      "mutant": {
+        "id": 8,
+        "filePath": "src/proxy/server.ts",
+        "line": 84,
+        "col": 49,
+        "operator": "LOGICAL",
+        "original": "&&",
+        "replacement": "||",
+        "lineText": "if ((isClientBase || basePath.endsWith(\"/v1\")) && (reqPath === \"/v1\" || reqPath.startsWith(\"/v1/\"))) {",
+        "mutatedLineText": "if ((isClientBase || basePath.endsWith(\"/v1\")) || (reqPath === \"/v1\" || reqPath.startsWith(\"/v1/\"))) {"
+      },
+      "status": "KILLED",
+      "durationMs": 3674
+    },
+    {
+      "mutant": {
+        "id": 9,
+        "filePath": "src/proxy/server.ts",
+        "line": 84,
+        "col": 20,
+        "operator": "LOGICAL",
+        "original": "||",
+        "replacement": "&&",
+        "lineText": "if ((isClientBase || basePath.endsWith(\"/v1\")) && (reqPath === \"/v1\" || reqPath.startsWith(\"/v1/\"))) {",
+        "mutatedLineText": "if ((isClientBase && basePath.endsWith(\"/v1\")) && (reqPath === \"/v1\" || reqPath.startsWith(\"/v1/\"))) {"
+      },
+      "status": "KILLED",
+      "durationMs": 3507
+    },
+    {
+      "mutant": {
+        "id": 10,
+        "filePath": "src/proxy/server.ts",
+        "line": 84,
+        "col": 71,
+        "operator": "LOGICAL",
+        "original": "||",
+        "replacement": "&&",
+        "lineText": "if ((isClientBase || basePath.endsWith(\"/v1\")) && (reqPath === \"/v1\" || reqPath.startsWith(\"/v1/\"))) {",
+        "mutatedLineText": "if ((isClientBase || basePath.endsWith(\"/v1\")) && (reqPath === \"/v1\" && reqPath.startsWith(\"/v1/\"))) {"
+      },
+      "status": "KILLED",
+      "durationMs": 3824
+    },
+    {
+      "mutant": {
+        "id": 11,
+        "filePath": "src/proxy/server.ts",
+        "line": 282,
+        "col": 17,
+        "operator": "EQUALITY",
+        "original": "===",
+        "replacement": "!==",
+        "lineText": "provider === \"openai\" && Boolean(opts.upstreamOpenAiIsClientBase)",
+        "mutatedLineText": "provider !== \"openai\" && Boolean(opts.upstreamOpenAiIsClientBase)"
+      },
+      "status": "KILLED",
+      "durationMs": 4029
+    },
+    {
+      "mutant": {
+        "id": 12,
+        "filePath": "src/proxy/server.ts",
+        "line": 282,
+        "col": 30,
+        "operator": "LOGICAL",
+        "original": "&&",
+        "replacement": "||",
+        "lineText": "provider === \"openai\" && Boolean(opts.upstreamOpenAiIsClientBase)",
+        "mutatedLineText": "provider === \"openai\" || Boolean(opts.upstreamOpenAiIsClientBase)"
+      },
+      "status": "KILLED",
+      "durationMs": 4552
+    }
+  ]
+}

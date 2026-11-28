@@ -1,0 +1,108 @@
+{
+  "created_at": "2026-11-28T22:58:01.943480Z",
+  "duration_s": 0.018,
+  "feedback": null,
+  "findings": [
+    {
+      "cited_evidence_ids": [],
+      "confidence": 1.0,
+      "decided_by": "deterministic",
+      "detail": "Test `Fix #11: preserves explicit --port 4318 in wrap mode` is removed, and no test by that name is added back in this change.\nRemoved: `it(\"Fix #11: preserves explicit --port 4318 in wrap mode\", () => {`",
+      "false_positive": null,
+      "file": "tests/launcher.test.ts",
+      "gate": "review",
+      "id": "review.I-01.1",
+      "line_end": 100,
+      "line_start": 100,
+      "rule_id": "I-01",
+      "severity": "medium",
+      "side": "base",
+      "suggested_fix": "Keep the test, or say in the pull request why it no longer applies.",
+      "title": "Tests do not disappear"
+    }
+  ],
+  "gate": "review",
+  "metrics": {
+    "diagnostics_on_added_lines": 0.0,
+    "diagnostics_total": 0.0,
+    "findings_blocking": 0.0,
+    "findings_total": 1.0,
+    "integrity_findings": 1.0,
+    "integrity_rules": 5.0,
+    "judgment_findings": 0.0,
+    "judgment_rules": 0.0,
+    "judgment_rules_unread": 0.0,
+    "platform_reviews": 0.0,
+    "platform_reviews_unresolved": 0.0,
+    "rules_fired": 1.0,
+    "rules_total": 5.0,
+    "tools_run": 0.0,
+    "tools_unavailable": 0.0
+  },
+  "policy_version": "v1",
+  "rule_version": "v1",
+  "summary": "Reviewed against 5 rules (v1); 1 finding, 0 blocking; test integrity: 1 hit (1 for a human to review).",
+  "test_results": null,
+  "tool_reports": [],
+  "trace_id": "a8f4e3bb0443",
+  "verdict": "needs_human",
+  "verifier_report": {
+    "line_attribution": "diff",
+    "rule_source": "<scratch>/honest-config/honest-ci-rules.toml",
+    "rule_version": "v1",
+    "rules_evaluated": [
+      {
+        "action": "needs_human",
+        "check": "deleted_test",
+        "id": "I-01",
+        "kind": "integrity",
+        "severity": "medium",
+        "source_samples": [],
+        "title": "Tests do not disappear",
+        "tool": null
+      },
+      {
+        "action": "needs_human",
+        "check": "skip_or_focus",
+        "id": "I-02",
+        "kind": "integrity",
+        "severity": "medium",
+        "source_samples": [],
+        "title": "No new skipped or focused tests",
+        "tool": null
+      },
+      {
+        "action": "needs_human",
+        "check": "fewer_assertions",
+        "id": "I-03",
+        "kind": "integrity",
+        "severity": "medium",
+        "source_samples": [],
+        "title": "Assertions do not quietly go away",
+        "tool": null
+      },
+      {
+        "action": "needs_human",
+        "check": "changed_expectation",
+        "id": "I-04",
+        "kind": "integrity",
+        "severity": "medium",
+        "source_samples": [],
+        "title": "Expected values change for a reason",
+        "tool": null
+      },
+      {
+        "action": "block",
+        "check": "loosened_threshold",
+        "id": "I-05",
+        "kind": "integrity",
+        "severity": "high",
+        "source_samples": [],
+        "title": "The coverage bar does not move down",
+        "tool": null
+      }
+    ],
+    "tools": [],
+    "workspace_kind": "deployment-root"
+  }
+}
