@@ -13,29 +13,66 @@
 
 ---
 
-## Catch Hollow AI Tests in Seconds (Zero Setup)
+## The problem
+
+An AI coding agent hands back a pull request with new code and new tests. The tests pass and coverage looks fine. But a test that runs a line is not a test that checks it: if you flip `<=` to `<` in the new code and every test still passes, the tests prove nothing about that line.
+
+killdiff finds those hollow tests. It makes small logic changes (mutants) to **only the lines your diff touched**, reruns your tests against each one in an isolated copy of the repo, and lists every change your tests failed to notice. Because it only looks at the diff, it finishes in seconds instead of the minutes or hours a whole-repo mutation run takes.
+
+## 30-second quick start
+
+Needs Node 24 or newer and git. Nothing to configure.
 
 ```bash
 npx killdiff --demo
 ```
 
-Spins up a temporary git repo with a simulated refund-approval PR (`src/auth.mjs` + weak unit tests that pass baseline), mutates only the changed diff lines in parallel isolated sandboxes, and reports the mutations the tests missed (`25%` score: 3 killed, 9 survived out of 12 mutants).
+The demo builds a throwaway git repo with a simulated refund-approval change (`src/auth.mjs`) and weak tests that pass, then mutates the changed lines. Real output from the v0.1.0 build (Windows 11, Node 24.19; timing varies by machine):
 
----
+```text
+killdiff · range: HEAD~1...HEAD (demo) · 12 mutant(s) · 1.10s
+Score: 25% (3 killed, 9 survived, 0 timeout)
+  Surviving mutants (tests did not fail when logic broke):
+    • SURVIVED [BOUNDARY] src/auth.mjs:3 (<= -> <) | if (amount <= 500 && role === 'support') return true;
+    • SURVIVED [EQUALITY] src/auth.mjs:3 (=== -> !==) | if (amount <= 500 && role === 'support') return true;
+    • SURVIVED [LOGICAL] src/auth.mjs:3 (&& -> ||) | if (amount <= 500 && role === 'support') return true;
+    • SURVIVED [BOOLEAN] src/auth.mjs:3 (true -> false) | if (amount <= 500 && role === 'support') return true;
+    • SURVIVED [BOUNDARY] src/auth.mjs:4 (>= -> >) | if (role === 'admin' && amount >= 0) return true;
+    • SURVIVED [EQUALITY] src/auth.mjs:4 (=== -> !==) | if (role === 'admin' && amount >= 0) return true;
+    • SURVIVED [LOGICAL] src/auth.mjs:4 (&& -> ||) | if (role === 'admin' && amount >= 0) return true;
+    • SURVIVED [BOOLEAN] src/auth.mjs:4 (true -> false) | if (role === 'admin' && amount >= 0) return true;
+    • SURVIVED [BOOLEAN] src/auth.mjs:5 (false -> true) | return false;
+```
 
-## Quick Start
+Nine of twelve logic changes went unnoticed, so those tests would not catch a real bug on those lines. The demo repo and its scenario are simulated; the mutation run and the numbers are real.
+
+Then point it at your own branch:
 
 ```bash
-# Mutate only lines changed against main
 npx killdiff main...HEAD
+```
 
-# Enforce an 80% mutation score gate in CI with Markdown PR table
+## Install
+
+| How | Command |
+|---|---|
+| Run without installing | `npx killdiff main...HEAD` |
+| Add to a project | `npm install --save-dev killdiff` |
+| Install globally | `npm install -g killdiff` |
+| From source | `git clone https://github.com/flipcyde101/killdiff && cd killdiff && npm ci && npm run build && node dist/cli.js --help` |
+
+killdiff has no runtime dependencies. It auto-detects vitest, jest, pytest, `go test` and `cargo test`; pass `--cmd` for anything else.
+
+## More examples
+
+```bash
+# Enforce an 80% mutation score gate in CI with a Markdown PR table
 npx killdiff origin/main...HEAD --max 25 --fail-under 80 --markdown
 
 # Output SARIF 2.1.0 for GitHub Code Scanning
 npx killdiff main...HEAD --sarif > killdiff.sarif
 
-# Override test runner explicitly
+# Override the test runner explicitly
 npx killdiff main...HEAD --cmd "pytest -q"
 ```
 
@@ -107,6 +144,10 @@ flowchart LR
 - **[kvdiff](https://github.com/flipcyde101/kvdiff)**: Zero-code local proxy pinpointing the exact UTF-8 byte breaking your LLM prompt cache (`Anthropic`, `OpenAI`, `Gemini/Antigravity`, `llama.cpp`/vLLM).
 - **[boxcheck](https://github.com/flipcyde101/boxcheck)**: Local DOM geometry, CSS cascade, and layout-collision oracle (CLI + MCP) over raw Node 24 WebSocket CDP.
 - **killdiff** *(this repo)*: Zero-config polyglot diff-only mutation tester catching hollow AI-generated tests (CLI + MCP + GitHub Action).
+
+## Changelog
+
+See [CHANGELOG.md](./CHANGELOG.md).
 
 ## License
 
