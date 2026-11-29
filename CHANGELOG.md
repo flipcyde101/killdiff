@@ -4,10 +4,13 @@ All notable changes to killdiff are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added
+- `killdiff --version` and `-v` print the package version. Help and the MCP server read the same constant, and a test keeps it equal to `package.json`.
+
 ### Changed
 - README now leads with the problem, a 30-second quick start with recorded output, and install options.
 
-### Added
+### Added (docs)
 - This changelog and a launch post draft (`docs/launch-draft.md`).
 
 ## [0.1.0] - 2026-11-21

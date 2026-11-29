@@ -9,9 +9,10 @@ import { formatMarkdownReport, formatSarifReport, formatTerminalReport } from ".
 import { startMcpStdioServer } from "./mcp/server.js";
 import { runDemoMutationCheck } from "./demo/fixture.js";
 import type { Mutant } from "./types.js";
+import { KILLDIFF_VERSION } from "./version.js";
 
 export interface ParsedCliArgs {
-  mode: "help" | "run" | "mcp" | "demo";
+  mode: "help" | "version" | "run" | "mcp" | "demo";
   range?: string;
   testCmd?: string;
   maxMutants: number;
@@ -21,7 +22,7 @@ export interface ParsedCliArgs {
 }
 
 function printHelp(): void {
-  console.log(`killdiff v0.1.0 - Polyglot diff-only mutation tester for hollow AI tests (CLI + MCP)
+  console.log(`killdiff v${KILLDIFF_VERSION} -Polyglot diff-only mutation tester for hollow AI tests (CLI + MCP)
 
 Usage:
   killdiff [git-range] [options]    Mutate changed lines in git diff (default: unstaged diff)
@@ -36,7 +37,8 @@ Options:
   --json                            Output JSON report
   --markdown                        Output Markdown PR summary table
   --sarif                           Output SARIF 2.1.0 report
-  -h, --help                        Show this help`);
+  -h, --help                        Show this help
+  -v, --version                     Show version`);
 }
 
 function requireVal(argv: string[], i: number, flag: string): string {
@@ -62,6 +64,9 @@ export function parseCliArgs(argv: string[]): ParsedCliArgs {
     const arg = argv[i];
     if (arg === "-h" || arg === "--help") {
       parsed.mode = "help";
+      return parsed;
+    } else if (arg === "-v" || arg === "--version") {
+      parsed.mode = "version";
       return parsed;
     } else if (arg === "mcp") {
       explicitMcp = true;
@@ -122,6 +127,10 @@ async function main(): Promise<void> {
   const args = parseCliArgs(process.argv.slice(2));
   if (args.mode === "help") {
     printHelp();
+    return;
+  }
+  if (args.mode === "version") {
+    console.log(KILLDIFF_VERSION);
     return;
   }
 

@@ -7,6 +7,7 @@ import { generateMutantsForFile } from "../mutate/operators.js";
 import { detectTestCommand } from "../runner/detect.js";
 import { runMutationSuite } from "../runner/sandbox.js";
 import type { Mutant, MutationReport } from "../types.js";
+import { KILLDIFF_VERSION } from "../version.js";
 
 export interface McpServerOptions {
   input?: Readable;
@@ -103,7 +104,7 @@ export function startMcpStdioServer(opts: McpServerOptions): () => void {
         result: {
           protocolVersion: "2024-11-05",
           capabilities: { tools: {} },
-          serverInfo: { name: "killdiff", version: "0.1.0" },
+          serverInfo: { name: "killdiff", version: KILLDIFF_VERSION },
         },
       });
       return;
