@@ -101,7 +101,7 @@ npx killdiff main...HEAD --cmd "go test ./..." --timeout 300000
 ## Reusable GitHub Action
 
 ```yaml
-- uses: flipcyde101/killdiff@v0.1.0
+- uses: flipcyde101/killdiff@v0.1.1
   with:
     range: origin/main...HEAD
     max-mutants: 25
