@@ -75,8 +75,8 @@ npx killdiff main...HEAD --sarif > killdiff.sarif
 # Override the test runner explicitly
 npx killdiff main...HEAD --cmd "pytest -q"
 
-# Allow a slow suite (80 s baseline) up to 3 minutes per run
-npx killdiff main...HEAD --cmd "go test ./..." --timeout 180000
+# Allow a slow suite (80 s baseline) up to 5 minutes per run
+npx killdiff main...HEAD --cmd "go test ./..." --timeout 300000
 ```
 
 ---
@@ -114,8 +114,9 @@ npx killdiff main...HEAD --cmd "go test ./..." --timeout 180000
 
 - **Diff-only scope:** Parses `git diff --unified=0` so only executable code on changed lines is mutated (skips test files, comments, strings, imports, and type declarations).
 - **Polyglot on Day 1:** Mutates TypeScript/JavaScript, Python, Go, and Rust across boundary (`>=`/`>`, `<=`/`<`), equality (`===`/`!==`, `==`/`!=`), logical (`&&`/`||`, `and`/`or`), boolean (`true`/`false`, `True`/`False`), and arithmetic (`+`/`-`) operators.
-- **Isolated parallel sandboxes:** Never edits your real working tree. Creates ephemeral temp workspaces and cleans up automatically. Each sandbox rebuilds `node_modules` as its own directory, linking package contents and re-pointing workspace links at the sandbox copy, so pnpm or npm workspace writes stay in the sandbox and mutants in workspace packages are tested. `.venv` and `target` are linked. Cleanup removes links without following them.
-- **Baseline & timeout guards:** Verifies baseline tests pass before mutating, caps runs with `--max 25`, and terminates infinite-loop mutants cleanly as `TIMEOUT` (counted as killed). The baseline limit defaults to 60 s and each mutant gets 2.5x the baseline time; `--timeout <ms>` sets both.
+- **Isolated parallel sandboxes:** Never edits your source files. Each run uses temporary workspaces and removes them afterwards, unlinking links without following them. `node_modules` and `.venv` are linked. In pnpm projects each sandbox gets its own `node_modules` structure and pnpm's install-before-run check is turned off, so state files and workspace links stay in the sandbox. Install dependencies before running killdiff. Rust and Maven `target` directories are not shared: each sandbox builds its own.
+- **Shared by design:** package contents (and, outside pnpm projects, tool caches such as `node_modules/.vite`) are links to your real install, so a test that writes there writes the real files. npm and Yarn workspace packages imported through `node_modules` resolve to the unmutated originals.
+- **Baseline & timeout guards:** Verifies baseline tests pass before mutating, caps runs with `--max 25`, and terminates infinite-loop mutants cleanly as `TIMEOUT` (counted as killed). The baseline limit defaults to 60 s and each mutant gets 2.5x the baseline time; `--timeout <ms>` replaces both limits, so set it comfortably above your slowest run. A first Rust or Maven build in a fresh sandbox can need it.
 
 ---
 

@@ -12,7 +12,9 @@ All notable changes to killdiff are recorded here. The format follows [Keep a Ch
 - `killdiff --version` and `-v` print the package version. Help and the MCP server read the same constant, and a test keeps it equal to `package.json`.
 
 ### Fixed
-- Sandboxes no longer link the whole `node_modules` directory. A pnpm workspace run could rewrite the real tree through the link (pnpm's pre-run install re-pointed workspace links into the sandbox, which was then deleted), and pnpm 12 refused to run tests under a linked `node_modules`. Each sandbox now rebuilds the directory, links package contents, copies pnpm state, and re-points links that target the repository at the sandbox copy, so workspace-package mutants are actually exercised.
+- pnpm projects: a run could rewrite the real tree through the linked `node_modules` (pnpm's pre-run install re-pointed workspace links into the sandbox, which was then deleted), and pnpm 12 refused to run tests under a linked `node_modules`. Each pnpm sandbox now rebuilds that structure, links package contents, copies pnpm state, starts tool caches empty, turns off pnpm's install-before-run check and re-points in-repo links at the sandbox copy, so workspace-package mutants are exercised.
+- Rust and Maven `target` directories are no longer linked into sandboxes. Before, binaries built from a mutant could stay in the real `target/` and be reused by the next build. A `CARGO_TARGET_DIR` set in the environment is redirected into the sandbox. First builds are slower, so large projects may need `--timeout`.
+- Sandboxes are built and removed asynchronously, so one worker's setup cannot push another worker's run into a false timeout.
 - Sandbox cleanup unlinks every link before removing the directory.
 
 ### Changed
