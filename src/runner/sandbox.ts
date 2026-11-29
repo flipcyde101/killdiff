@@ -51,7 +51,8 @@ function killTreeSync(pid: number | undefined): void {
 
 /**
  * Environment for a sandbox run. pnpm would otherwise install into the sandbox before running a
- * script, and a Cargo target directory set in the environment would bypass the sandbox.
+ * script. Cargo can be pointed at a shared target directory by the environment or by a config
+ * file, so its target directory is always set inside the sandbox.
  */
 function sandboxEnv(sandboxDir: string, pnpm: boolean): NodeJS.ProcessEnv {
   const env = { ...process.env };
@@ -60,11 +61,10 @@ function sandboxEnv(sandboxDir: string, pnpm: boolean): NodeJS.ProcessEnv {
     env.npm_config_verify_deps_before_run = "false";
     env.pnpm_config_verify_deps_before_run = "false";
   }
-  const keys = Object.keys(env).filter((k) => /^CARGO_(BUILD_)?TARGET_DIR$/i.test(k));
-  if (keys.length > 0) {
-    for (const key of keys) delete env[key];
-    env.CARGO_TARGET_DIR = join(sandboxDir, "target");
+  for (const key of Object.keys(env)) {
+    if (/^CARGO_(BUILD_)?TARGET_DIR$/i.test(key)) delete env[key];
   }
+  env.CARGO_TARGET_DIR = join(sandboxDir, "target");
   return env;
 }
 
@@ -138,6 +138,14 @@ function usesPnpm(repoReal: string): boolean {
     if (existsSync(join(dir, "pnpm-lock.yaml")) || existsSync(join(dir, "pnpm-workspace.yaml"))) return true;
     if (dirname(dir) === dir) return false;
   }
+}
+
+/**
+ * Rust and Maven sandboxes build from scratch. Running several at once slows each build far past
+ * the solo baseline, which would report false timeouts, so their mutants run one at a time.
+ */
+function buildsFromScratch(repoReal: string, testCmd: string): boolean {
+  return BUILD_MANIFESTS.some((m) => existsSync(join(repoReal, m))) || /\b(cargo|mvnw?)\b/.test(testCmd);
 }
 
 /** A link target inside the repository is re-pointed at the same path in the sandbox. */
@@ -326,7 +334,9 @@ export async function runMutationSuite(opts: RunMutationSuiteOptions): Promise<M
     };
   }
 
-  const pnpm = usesPnpm(await realpath(opts.repoDir));
+  const repoReal = await realpath(opts.repoDir);
+  const pnpm = usesPnpm(repoReal);
+  const workers = buildsFromScratch(repoReal, opts.testCmd) ? 1 : concurrency;
 
   // Verify baseline tests pass BEFORE mutating
   let baselineSandbox: string | null = null;
@@ -385,7 +395,7 @@ export async function runMutationSuite(opts: RunMutationSuiteOptions): Promise<M
   };
 
   const settled = await Promise.allSettled(
-    Array.from({ length: Math.min(concurrency, selected.length) }, () => worker())
+    Array.from({ length: Math.min(workers, selected.length) }, () => worker())
   );
   const firstRejection = settled.find((s): s is PromiseRejectedResult => s.status === "rejected");
   if (firstRejection) {

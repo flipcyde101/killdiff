@@ -182,6 +182,43 @@ describe("build output isolation", () => {
     expect(readFileSync(join(repo, "target", "debug", "app"), "utf8")).toBe("real build\n");
   });
 
+  it("runs Cargo projects one mutant at a time with a sandbox target directory", async () => {
+    const repo = temp("kd-serial-");
+    const log = join(temp("kd-serial-log-"), "runs.txt");
+    const src = "export const f = (a, b) => a + b - a + b - a;\n";
+    put(join(repo, "lib.mjs"), src);
+    put(join(repo, "Cargo.toml"), "[workspace]\n");
+    put(
+      join(repo, "t.mjs"),
+      [
+        'import { appendFileSync } from "node:fs";',
+        'import { basename } from "node:path";',
+        'if (basename(process.env.CARGO_TARGET_DIR ?? "") !== "target") process.exit(3);',
+        `appendFileSync(${JSON.stringify(log)}, "start\\n");`,
+        "await new Promise((r) => setTimeout(r, 250));",
+        `appendFileSync(${JSON.stringify(log)}, "end\\n");`,
+      ].join("\n")
+    );
+    const saved = { a: process.env.CARGO_TARGET_DIR, b: process.env.CARGO_BUILD_TARGET_DIR };
+    delete process.env.CARGO_TARGET_DIR;
+    delete process.env.CARGO_BUILD_TARGET_DIR;
+    try {
+      const report = await runMutationSuite({
+        repoDir: repo,
+        mutants: generateMutantsForFile("lib.mjs", src, new Set([1])),
+        testCmd: `"${process.execPath}" t.mjs`,
+        maxMutants: 3,
+        concurrency: 4,
+      });
+      expect(report.totalMutants).toBe(3);
+      expect(report.survived).toBe(3);
+    } finally {
+      if (saved.a !== undefined) process.env.CARGO_TARGET_DIR = saved.a;
+      if (saved.b !== undefined) process.env.CARGO_BUILD_TARGET_DIR = saved.b;
+    }
+    expect(readFileSync(log, "utf8").trim().split("\n")).toEqual(Array(4).fill(["start", "end"]).flat());
+  }, 60_000);
+
   it("redirects an environment CARGO_TARGET_DIR into the sandbox", async () => {
     const repo = temp("kd-cargo-env-");
     const shared = temp("kd-shared-target-");
