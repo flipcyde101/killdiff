@@ -7,7 +7,6 @@ import {
   readFileSync,
   readdirSync,
   realpathSync,
-  rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -15,6 +14,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createIsolatedWorkspace, removeDirSafe, runMutationSuite } from "../src/runner/sandbox.js";
 import { generateMutantsForFile } from "../src/mutate/operators.js";
+import { removeTemp } from "./helpers/remove-temp.js";
 
 const linkType = process.platform === "win32" ? "junction" : "dir";
 const tempDirs: string[] = [];
@@ -28,19 +28,6 @@ function temp(prefix: string): string {
 function put(file: string, text: string): void {
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, text);
-}
-
-function removeTemp(dir: string): void {
-  const walk = (d: string) => {
-    for (const name of readdirSync(d)) {
-      const p = join(d, name);
-      const st = lstatSync(p);
-      if (st.isSymbolicLink()) rmSync(p, { force: true });
-      else if (st.isDirectory()) walk(p);
-    }
-  };
-  if (existsSync(dir)) walk(dir);
-  rmSync(dir, { recursive: true, force: true });
 }
 
 afterEach(() => {
@@ -57,7 +44,7 @@ describe("sandbox dependency layouts", () => {
     const box = await createIsolatedWorkspace(repo);
     try {
       expect(isLink(join(box, "node_modules"))).toBe(true);
-      expect(realpathSync(join(box, "node_modules"))).toBe(join(repo, "node_modules"));
+      expect(realpathSync.native(join(box, "node_modules"))).toBe(realpathSync.native(join(repo, "node_modules")));
     } finally {
       await removeDirSafe(box);
     }
@@ -203,10 +190,11 @@ describe("build output isolation", () => {
     put(
       join(repo, "t.mjs"),
       [
-        'import { mkdirSync, writeFileSync } from "node:fs";',
-        'import { join, resolve } from "node:path";',
+        'import { mkdirSync, realpathSync, writeFileSync } from "node:fs";',
+        'import { basename, dirname, join, resolve } from "node:path";',
         "const dir = process.env.CARGO_TARGET_DIR;",
-        'if (resolve(dir) !== resolve("target")) process.exit(3);',
+        'const inside = realpathSync(dirname(resolve(dir))) === realpathSync(process.cwd());',
+        'if (!inside || basename(dir) !== "target") process.exit(3);',
         "mkdirSync(dir, { recursive: true });",
         'writeFileSync(join(dir, "marker"), "x");',
       ].join("\n")

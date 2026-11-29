@@ -2,14 +2,11 @@ import { describe, it, expect, afterEach } from "vitest";
 import { execFileSync } from "node:child_process";
 import {
   existsSync,
-  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  readdirSync,
   readlinkSync,
   realpathSync,
-  rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -20,22 +17,9 @@ import { parseCliArgs } from "../src/cli.js";
 import { startMcpStdioServer } from "../src/mcp/server.js";
 import { runMutationSuite } from "../src/runner/sandbox.js";
 import { generateMutantsForFile } from "../src/mutate/operators.js";
+import { removeTemp } from "./helpers/remove-temp.js";
 
 const linkType = process.platform === "win32" ? "junction" : "dir";
-
-function removeTemp(dir: string): void {
-  // Unlink links first so test cleanup never walks through them.
-  const walk = (d: string) => {
-    for (const name of readdirSync(d)) {
-      const p = join(d, name);
-      const st = lstatSync(p);
-      if (st.isSymbolicLink()) rmSync(p, { force: true });
-      else if (st.isDirectory()) walk(p);
-    }
-  };
-  if (existsSync(dir)) walk(dir);
-  rmSync(dir, { recursive: true, force: true });
-}
 
 describe("--timeout option", () => {
   it("parses a millisecond timeout and rejects invalid values", () => {
