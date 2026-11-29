@@ -39,6 +39,6 @@ export interface MutationReport {
   killed: number;
   survived: number;
   timedOut: number;
-  mutationScore: number;
+  mutationScore: number | null;
   results: MutantRunResult[];
 }

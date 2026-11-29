@@ -39,6 +39,15 @@ npx killdiff main...HEAD --sarif > killdiff.sarif
 npx killdiff main...HEAD --cmd "pytest -q"
 ```
 
+The score is measured only when at least one mutant ran and none timed out.
+An empty run or any timeout produces a null score in JSON and an unmeasured
+result in text and Markdown. Timed-out mutants are reported separately from
+mutants whose test command exits nonzero. A nonzero exit can also be caused by
+a setup or syntax failure, so inspect the result before attributing it to a
+specific assertion. A surviving mutation can be equivalent. When `--fail-under` is set, an unmeasured score exits 1
+instead of passing the threshold. Review the diff and rerun timed-out cases
+before treating the result as evidence of test strength.
+
 ---
 
 ## Connect to Your Coding Agent (Stdio MCP)
@@ -75,7 +84,7 @@ npx killdiff main...HEAD --cmd "pytest -q"
 - **Diff-only scope:** Parses `git diff --unified=0` so only executable code on changed lines is mutated (skips test files, comments, strings, imports, and type declarations).
 - **Polyglot on Day 1:** Mutates TypeScript/JavaScript, Python, Go, and Rust across boundary (`>=`/`>`, `<=`/`<`), equality (`===`/`!==`, `==`/`!=`), logical (`&&`/`||`, `and`/`or`), boolean (`true`/`false`, `True`/`False`), and arithmetic (`+`/`-`) operators.
 - **Isolated parallel sandboxes:** Never edits your real working tree. Creates ephemeral temp workspaces symlinking/junctioning `node_modules`/`.venv`/`target` for fast setup and cleans up automatically.
-- **Baseline & timeout guards:** Verifies baseline tests pass before mutating, caps runs with `--max 25`, and terminates infinite-loop mutants cleanly as `TIMEOUT` (counted as killed).
+- **Baseline & timeout guards:** Verifies baseline tests pass before mutating, caps runs with `--max 25`, and reports timed-out mutants separately as inconclusive.
 
 ---
 
@@ -86,7 +95,7 @@ npx killdiff main...HEAD --cmd "pytest -q"
 | **Languages** | TS/JS, Python, Go, Rust | Single-language silos | Rust only | Regex/AST heuristics |
 | **Config required** | **Zero config** (auto-detects runner) | Per-project config file | Minimal | Minimal |
 | **Closed-loop agent MCP (`verify_diff_tests`)** | **Yes** | No | No | No |
-| **Mathematically proves tests fail on logic bugs** | **Yes** | Yes | Yes | No |
+| **Finds sampled changes that tests do not catch** | **Yes, on supported changed lines** | Yes | Yes | No |
 | **Where competitors win** | (Lexical diff-scoped speed) | Full compiler-AST mutators across entire repositories | Deep Rust compiler integration & AST mutants | Instant millisecond feedback without running test suites |
 
 ---

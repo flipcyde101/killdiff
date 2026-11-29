@@ -15,6 +15,13 @@ describe("isolated parallel sandbox runner & timeouts (Review Focus #2, #3, #4)"
     }
   });
 
+  it("reports no measurable score when no mutants were selected", async () => {
+    const report = await runMutationSuite({ repoDir: process.cwd(), mutants: [], testCmd: "unused" });
+    expect(report.totalMutants).toBe(0);
+    expect(report.mutationScore).toBeNull();
+    expect(report.killed).toBe(0);
+  });
+
   it("auto-detects vitest, jest, pytest, go test, and cargo test cleanly", () => {
     const dir = mkdtempSync(join(tmpdir(), "kd-detect-"));
     tempDirs.push(dir);
@@ -91,6 +98,8 @@ describe("isolated parallel sandbox runner & timeouts (Review Focus #2, #3, #4)"
     });
 
     expect(report.results[0].status).toBe("TIMEOUT");
-    expect(report.killed).toBe(1);
+    expect(report.timedOut).toBe(1);
+    expect(report.killed).toBe(0);
+    expect(report.mutationScore).toBeNull();
   }, 15_000);
 });

@@ -32,7 +32,7 @@ Options:
   --cmd <command>                   Override test runner command (auto-detects vitest/jest/pytest/go/cargo)
   --max <n>                         Maximum mutants to run (default: 25)
   --concurrency <n>                 Parallel worker sandboxes (default: 4)
-  --fail-under <pct>                Exit code 1 if mutation score is below <pct> (0-100)
+  --fail-under <pct>                Exit 1 below <pct> or if no complete score is available
   --json                            Output JSON report
   --markdown                        Output Markdown PR summary table
   --sarif                           Output SARIF 2.1.0 report
@@ -165,8 +165,13 @@ async function main(): Promise<void> {
     console.log(formatTerminalReport(report));
   }
 
-  if (args.failUnder !== undefined && report.mutationScore < args.failUnder) {
-    process.exitCode = 1;
+  if (args.failUnder !== undefined) {
+    if (report.mutationScore === null) {
+      console.error("[killdiff] Cannot apply --fail-under: no complete mutation score was measured.");
+      process.exitCode = 1;
+    } else if (report.mutationScore < args.failUnder) {
+      process.exitCode = 1;
+    }
   }
 }
 

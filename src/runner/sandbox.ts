@@ -181,7 +181,7 @@ export async function runMutationSuite(opts: RunMutationSuiteOptions): Promise<M
       killed: 0,
       survived: 0,
       timedOut: 0,
-      mutationScore: 100,
+      mutationScore: null,
       results: [],
     };
   }
@@ -245,9 +245,9 @@ export async function runMutationSuite(opts: RunMutationSuiteOptions): Promise<M
   }
 
   const timedOut = results.filter((r) => r.status === "TIMEOUT").length;
-  const killed = results.filter((r) => r.status === "KILLED" || r.status === "TIMEOUT").length;
+  const killed = results.filter((r) => r.status === "KILLED").length;
   const survived = results.filter((r) => r.status === "SURVIVED").length;
-  const score = selected.length > 0 ? Math.round((killed / selected.length) * 1000) / 10 : 100;
+  const score = timedOut === 0 ? Math.round((killed / selected.length) * 1000) / 10 : null;
 
   return {
     range: opts.range ?? "working-tree",
