@@ -83,7 +83,7 @@ npx killdiff main...HEAD --cmd "go test ./..." --timeout 180000
 
 ## Connect to Your Coding Agent (Stdio MCP)
 
-`killdiff mcp` exposes `verify_diff_tests` so **Antigravity**, Claude Code, Codex, Cursor, and OpenCode can verify their own newly written tests actually kill logic mutations before handing a PR back to you.
+`killdiff mcp` exposes `verify_diff_tests` so **Antigravity**, Claude Code, Codex, Cursor, and OpenCode can verify their own newly written tests actually kill logic mutations before handing a PR back to you. Arguments: `range`, `testCmd`, `maxMutants` and `timeoutMs`.
 
 ```json
 {

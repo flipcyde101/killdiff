@@ -21,6 +21,8 @@ import type { Mutant, MutantRunResult, MutantStatus, MutationReport } from "../t
 
 const HEAVY_DEPENDENCY_DIRS = new Set(["node_modules", ".venv", "venv", "target"]);
 const DEFAULT_BASELINE_TIMEOUT_MS = 60_000;
+export const MIN_TIMEOUT_MS = 1_000;
+export const MAX_TIMEOUT_MS = 86_400_000;
 // Directories inside node_modules that are rebuilt per sandbox instead of linked, so that
 // package-manager writes (pnpm's pre-run install, state files, relinks) stay in the sandbox.
 const MAX_MIRROR_DEPTH = 4;

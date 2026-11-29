@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { getGitDiffHunks, resolveContainedPath, validateGitRange } from "./git/diff.js";
 import { generateMutantsForFile } from "./mutate/operators.js";
 import { detectTestCommand } from "./runner/detect.js";
-import { runMutationSuite } from "./runner/sandbox.js";
+import { MAX_TIMEOUT_MS, MIN_TIMEOUT_MS, runMutationSuite } from "./runner/sandbox.js";
 import { formatMarkdownReport, formatSarifReport, formatTerminalReport } from "./report/format.js";
 import { startMcpStdioServer } from "./mcp/server.js";
 import { runDemoMutationCheck } from "./demo/fixture.js";
@@ -43,9 +43,6 @@ Options:
   -h, --help                        Show this help
   -v, --version                     Show version`);
 }
-
-const MIN_TIMEOUT_MS = 1_000;
-const MAX_TIMEOUT_MS = 86_400_000;
 
 function requireVal(argv: string[], i: number, flag: string): string {
   const v = argv[i + 1];

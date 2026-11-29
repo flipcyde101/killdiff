@@ -4,8 +4,11 @@ All notable changes to killdiff are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-11-29
+
 ### Added
 - `--timeout <ms>` sets the time limit for the baseline run and each mutant run (1000 to 86400000 ms). A baseline timeout now reports the limit and names the option.
+- The MCP tool `verify_diff_tests` accepts `timeoutMs` with the same bounds.
 - `killdiff --version` and `-v` print the package version. Help and the MCP server read the same constant, and a test keeps it equal to `package.json`.
 
 ### Fixed
@@ -32,5 +35,6 @@ First public release.
 - A reusable composite GitHub Action (`action.yml`).
 - `killdiff --demo`: a self-contained demo on a temporary repo.
 
-[Unreleased]: https://github.com/flipcyde101/killdiff/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/flipcyde101/killdiff/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/flipcyde101/killdiff/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/flipcyde101/killdiff/releases/tag/v0.1.0

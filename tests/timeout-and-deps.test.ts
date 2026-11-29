@@ -15,7 +15,9 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { PassThrough } from "node:stream";
 import { parseCliArgs } from "../src/cli.js";
+import { startMcpStdioServer } from "../src/mcp/server.js";
 import { runMutationSuite } from "../src/runner/sandbox.js";
 import { generateMutantsForFile } from "../src/mutate/operators.js";
 
@@ -77,6 +79,54 @@ describe("--timeout option", () => {
     expect(report.totalMutants).toBe(1);
   }, 60_000);
 });
+
+describe("MCP verify_diff_tests timeoutMs", () => {
+  it("passes a valid timeoutMs to the runner and rejects invalid values", async () => {
+    const input = new PassThrough();
+    const output = new PassThrough();
+    const lines: Record<string, unknown>[] = [];
+    output.on("data", (chunk: Buffer) => {
+      for (const l of chunk.toString("utf8").split("\n").filter(Boolean)) lines.push(JSON.parse(l));
+    });
+    const seen: Array<number | undefined> = [];
+    const stop = startMcpStdioServer({
+      input,
+      output,
+      workspaceDir: process.cwd(),
+      verifyFn: async (args) => {
+        seen.push(args.timeoutMs);
+        return { range: "working-tree", testCmd: "x", baselineMs: 1, durationMs: 1, totalMutants: 0, killed: 0, survived: 0, timedOut: 0, mutationScore: 100, results: [] };
+      },
+    });
+    const call = (id: number, extra: string) =>
+      input.write(`{"jsonrpc":"2.0","id":${id},"method":"tools/call","params":{"name":"verify_diff_tests","arguments":{${extra}}}}\n`);
+    try {
+      call(1, '"timeoutMs":120000');
+      call(2, "");
+      call(3, '"timeoutMs":999');
+      call(4, '"timeoutMs":86400001');
+      call(5, '"timeoutMs":"5000"');
+      call(6, '"timeoutMs":1500.5');
+      call(7, '"timeoutMs":86400000');
+      call(8, '"timeoutMs":1000');
+      await new Promise((r) => setTimeout(r, 150));
+      expect(seen).toEqual([120_000, undefined, 86_400_000, 1_000]);
+      for (const id of [3, 4, 5, 6]) {
+        const msg = lines.find((m) => m.id === id);
+        expect((msg?.error as { code?: number; message?: string } | undefined)?.message).toMatch(/timeoutMs must be an integer 1000\.\.86400000/);
+      }
+      const list = TOOL_LIST_REQUEST;
+      input.write(list);
+      await new Promise((r) => setTimeout(r, 50));
+      const tools = (lines.find((m) => m.id === 99)?.result as { tools: Array<{ inputSchema: { properties: Record<string, unknown> } }> }).tools;
+      expect(tools[0].inputSchema.properties).toHaveProperty("timeoutMs");
+    } finally {
+      stop();
+    }
+  });
+});
+
+const TOOL_LIST_REQUEST = '{"jsonrpc":"2.0","id":99,"method":"tools/list","params":{}}\n';
 
 describe("dependency directories in sandboxes", () => {
   const tempDirs: string[] = [];
