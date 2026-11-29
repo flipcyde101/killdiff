@@ -67,7 +67,7 @@ export function formatSarifReport(report: MutationReport): string {
         tool: {
           driver: {
             name: "killdiff",
-            version: "0.1.0",
+            version: "0.1.1",
             informationUri: "https://github.com/flipcyde101/killdiff",
             rules: [
               {

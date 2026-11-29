@@ -98,7 +98,7 @@ npx killdiff main...HEAD --cmd "pytest -q"
 ## Reusable GitHub Action
 
 ```yaml
-- uses: flipcyde101/killdiff@v0.1.0
+- uses: flipcyde101/killdiff@v0.1.1
   with:
     range: origin/main...HEAD
     max-mutants: 25
