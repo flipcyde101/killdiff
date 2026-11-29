@@ -1,4 +1,5 @@
 import type { MutationReport } from "../types.js";
+import { KILLDIFF_VERSION } from "../version.js";
 
 function mdCodeSpan(text: string, escapeTablePipe = false): string {
   const safe = escapeTablePipe ? text.replace(/\|/g, "\\|") : text;
@@ -67,7 +68,7 @@ export function formatSarifReport(report: MutationReport): string {
         tool: {
           driver: {
             name: "killdiff",
-            version: "0.1.0",
+            version: KILLDIFF_VERSION,
             informationUri: "https://github.com/flipcyde101/killdiff",
             rules: [
               {

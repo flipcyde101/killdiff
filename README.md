@@ -74,13 +74,16 @@ npx killdiff main...HEAD --sarif > killdiff.sarif
 
 # Override the test runner explicitly
 npx killdiff main...HEAD --cmd "pytest -q"
+
+# Allow a slow suite (80 s baseline) up to 5 minutes per run
+npx killdiff main...HEAD --cmd "go test ./..." --timeout 300000
 ```
 
 ---
 
 ## Connect to Your Coding Agent (Stdio MCP)
 
-`killdiff mcp` exposes `verify_diff_tests` so **Antigravity**, Claude Code, Codex, Cursor, and OpenCode can verify their own newly written tests actually kill logic mutations before handing a PR back to you.
+`killdiff mcp` exposes `verify_diff_tests` so **Antigravity**, Claude Code, Codex, Cursor, and OpenCode can verify their own newly written tests actually kill logic mutations before handing a PR back to you. Arguments: `range`, `testCmd`, `maxMutants` and `timeoutMs`.
 
 ```json
 {
@@ -98,7 +101,7 @@ npx killdiff main...HEAD --cmd "pytest -q"
 ## Reusable GitHub Action
 
 ```yaml
-- uses: flipcyde101/killdiff@v0.1.0
+- uses: flipcyde101/killdiff@v0.1.1
   with:
     range: origin/main...HEAD
     max-mutants: 25
@@ -111,8 +114,10 @@ npx killdiff main...HEAD --cmd "pytest -q"
 
 - **Diff-only scope:** Parses `git diff --unified=0` so only executable code on changed lines is mutated (skips test files, comments, strings, imports, and type declarations).
 - **Polyglot on Day 1:** Mutates TypeScript/JavaScript, Python, Go, and Rust across boundary (`>=`/`>`, `<=`/`<`), equality (`===`/`!==`, `==`/`!=`), logical (`&&`/`||`, `and`/`or`), boolean (`true`/`false`, `True`/`False`), and arithmetic (`+`/`-`) operators.
-- **Isolated parallel sandboxes:** Never edits your real working tree. Creates ephemeral temp workspaces symlinking/junctioning `node_modules`/`.venv`/`target` for fast setup and cleans up automatically.
-- **Baseline & timeout guards:** Verifies baseline tests pass before mutating, caps runs with `--max 25`, and terminates infinite-loop mutants cleanly as `TIMEOUT` (counted as killed).
+- **Isolated parallel sandboxes:** killdiff applies mutants only to temporary copies and removes them afterwards, unlinking links without following them. `node_modules` and `.venv` are linked. In pnpm projects each sandbox gets its own `node_modules` structure and pnpm's install-before-run check is turned off, so state files and workspace links stay in the sandbox. Install dependencies before running killdiff.
+- **Rust and Maven:** `target` folders next to `Cargo.toml` or `pom.xml` are not shared and `CARGO_TARGET_DIR` always points inside the sandbox. Every sandbox therefore builds from scratch, mutants run one at a time, and large projects may need `--timeout`.
+- **Shared by design:** package contents (and, outside pnpm projects, tool caches such as `node_modules/.vite`) are links to your real install, so a test that writes there, including through a linked workspace package, writes the real files. npm and Yarn workspace packages imported through `node_modules` resolve to the unmutated originals. In pnpm projects the same applies when a dependency stored in `.pnpm` (for example a `file:` plugin with a peer dependency) loads a workspace package: it gets the original, a second copy beside the sandbox one.
+- **Baseline & timeout guards:** Verifies baseline tests pass before mutating, caps runs with `--max 25`, and terminates infinite-loop mutants cleanly as `TIMEOUT` (counted as killed). The baseline limit defaults to 60 s and each mutant gets 2.5x the baseline time; `--timeout <ms>` replaces both limits, so set it comfortably above your slowest run.
 
 ---
 

@@ -1,6 +1,6 @@
 {
   "name": "killdiff",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Zero-config polyglot diff-only mutation tester that catches hollow AI-generated tests in seconds (CLI, stdio MCP server, and GitHub Action).",
   "license": "MIT",
   "type": "module",

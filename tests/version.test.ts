@@ -4,12 +4,19 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { KILLDIFF_VERSION } from "../src/version.js";
 import { parseCliArgs } from "../src/cli.js";
+import { formatSarifReport } from "../src/report/format.js";
 
 const pkg = JSON.parse(readFileSync(resolve(process.cwd(), "package.json"), "utf8"));
 
 describe("version reporting", () => {
   it("matches package.json", () => {
     expect(KILLDIFF_VERSION).toBe(pkg.version);
+  });
+
+  it("reports the same version in SARIF output and the README action example", () => {
+    const report = { range: "x", testCmd: "x", baselineMs: 0, durationMs: 0, totalMutants: 0, killed: 0, survived: 0, timedOut: 0, mutationScore: 100, results: [] };
+    expect(JSON.parse(formatSarifReport(report)).runs[0].tool.driver.version).toBe(pkg.version);
+    expect(readFileSync(resolve(process.cwd(), "README.md"), "utf8")).toContain(`flipcyde101/killdiff@v${pkg.version}`);
   });
 
   it("parses --version and -v as version mode", () => {

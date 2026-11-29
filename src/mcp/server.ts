@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import { getGitDiffHunks, resolveContainedPath } from "../git/diff.js";
 import { generateMutantsForFile } from "../mutate/operators.js";
 import { detectTestCommand } from "../runner/detect.js";
-import { runMutationSuite } from "../runner/sandbox.js";
+import { MAX_TIMEOUT_MS, MIN_TIMEOUT_MS, runMutationSuite } from "../runner/sandbox.js";
 import type { Mutant, MutationReport } from "../types.js";
 import { KILLDIFF_VERSION } from "../version.js";
 
@@ -13,7 +13,7 @@ export interface McpServerOptions {
   input?: Readable;
   output?: Writable;
   workspaceDir: string;
-  verifyFn?: (args: { range?: string; testCmd?: string; maxMutants?: number; cwd?: string }) => Promise<MutationReport>;
+  verifyFn?: (args: { range?: string; testCmd?: string; maxMutants?: number; timeoutMs?: number; cwd?: string }) => Promise<MutationReport>;
 }
 
 interface JsonRpcRequest {
@@ -34,6 +34,10 @@ const TOOL_DEFINITIONS = [
         range: { type: "string", description: "Git diff range (e.g. main...HEAD or HEAD~1...HEAD). Omit for unstaged working tree diff." },
         testCmd: { type: "string", description: "Optional test command override (auto-detected if omitted)." },
         maxMutants: { type: "number", description: "Max mutants to test (default: 25)." },
+        timeoutMs: {
+          type: "number",
+          description: "Time limit in ms for the baseline run and each mutant run (1000..86400000). Default: 60000 baseline, 2.5x baseline per mutant.",
+        },
       },
     },
   },
@@ -52,7 +56,7 @@ function isValidJsonRpcId(v: unknown): v is string | number | null {
 
 async function defaultVerifyDiffTests(
   defaultCwd: string,
-  args: { range?: string; testCmd?: string; maxMutants?: number; cwd?: string }
+  args: { range?: string; testCmd?: string; maxMutants?: number; timeoutMs?: number; cwd?: string }
 ): Promise<MutationReport> {
   const repoDir = args.cwd ? resolve(args.cwd) : defaultCwd;
   const hunks = getGitDiffHunks(repoDir, args.range);
@@ -72,6 +76,7 @@ async function defaultVerifyDiffTests(
     testCmd,
     range: args.range ?? "working-tree",
     maxMutants: args.maxMutants ?? 25,
+    timeoutMs: args.timeoutMs,
   });
 }
 
@@ -184,6 +189,24 @@ export function startMcpStdioServer(opts: McpServerOptions): () => void {
         maxMutants = args.maxMutants;
       }
 
+      let timeoutMs: number | undefined;
+      if (args.timeoutMs !== undefined) {
+        if (
+          typeof args.timeoutMs !== "number" ||
+          !Number.isInteger(args.timeoutMs) ||
+          args.timeoutMs < MIN_TIMEOUT_MS ||
+          args.timeoutMs > MAX_TIMEOUT_MS
+        ) {
+          send({
+            jsonrpc: "2.0",
+            id: req.id,
+            error: { code: -32602, message: `Invalid params: timeoutMs must be an integer ${MIN_TIMEOUT_MS}..${MAX_TIMEOUT_MS}` },
+          });
+          return;
+        }
+        timeoutMs = args.timeoutMs;
+      }
+
       try {
         if (toolName !== "verify_diff_tests") {
           throw new Error(`Unknown MCP tool: ${toolName}`);
@@ -192,6 +215,7 @@ export function startMcpStdioServer(opts: McpServerOptions): () => void {
           range: args.range as string | undefined,
           testCmd: args.testCmd as string | undefined,
           maxMutants,
+          timeoutMs,
         });
         const compact = {
           range: report.range,

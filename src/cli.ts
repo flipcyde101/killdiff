@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { getGitDiffHunks, resolveContainedPath, validateGitRange } from "./git/diff.js";
 import { generateMutantsForFile } from "./mutate/operators.js";
 import { detectTestCommand } from "./runner/detect.js";
-import { runMutationSuite } from "./runner/sandbox.js";
+import { MAX_TIMEOUT_MS, MIN_TIMEOUT_MS, runMutationSuite } from "./runner/sandbox.js";
 import { formatMarkdownReport, formatSarifReport, formatTerminalReport } from "./report/format.js";
 import { startMcpStdioServer } from "./mcp/server.js";
 import { runDemoMutationCheck } from "./demo/fixture.js";
@@ -18,6 +18,7 @@ export interface ParsedCliArgs {
   maxMutants: number;
   concurrency: number;
   failUnder?: number;
+  timeoutMs?: number;
   format: "terminal" | "json" | "markdown" | "sarif";
 }
 
@@ -34,6 +35,8 @@ Options:
   --max <n>                         Maximum mutants to run (default: 25)
   --concurrency <n>                 Parallel worker sandboxes (default: 4)
   --fail-under <pct>                Exit code 1 if mutation score is below <pct> (0-100)
+  --timeout <ms>                    Time limit for the baseline run and each mutant run
+                                    (default: 60000 baseline, 2.5x baseline per mutant)
   --json                            Output JSON report
   --markdown                        Output Markdown PR summary table
   --sarif                           Output SARIF 2.1.0 report
@@ -101,6 +104,15 @@ export function parseCliArgs(argv: string[]): ParsedCliArgs {
       parsed.concurrency = n;
       explicitRunOption = true;
       i++;
+    } else if (arg === "--timeout") {
+      const raw = requireVal(argv, i, "--timeout");
+      const n = Number(raw);
+      if (!/^[0-9]+$/.test(raw.trim()) || !Number.isSafeInteger(n) || n < MIN_TIMEOUT_MS || n > MAX_TIMEOUT_MS) {
+        throw new Error(`--timeout must be an integer number of milliseconds ${MIN_TIMEOUT_MS}..${MAX_TIMEOUT_MS}`);
+      }
+      parsed.timeoutMs = n;
+      explicitRunOption = true;
+      i++;
     } else if (arg === "--fail-under") {
       const n = Number(requireVal(argv, i, "--fail-under"));
       if (!Number.isFinite(n) || n < 0 || n > 100) throw new Error("--fail-under must be 0..100");
@@ -161,6 +173,7 @@ async function main(): Promise<void> {
             range: args.range ?? "working-tree",
             concurrency: args.concurrency,
             maxMutants: args.maxMutants,
+            timeoutMs: args.timeoutMs,
           });
         })();
 
