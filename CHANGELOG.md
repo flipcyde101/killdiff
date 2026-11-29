@@ -5,7 +5,12 @@ All notable changes to killdiff are recorded here. The format follows [Keep a Ch
 ## [Unreleased]
 
 ### Added
+- `--timeout <ms>` sets the time limit for the baseline run and each mutant run (1000 to 86400000 ms). A baseline timeout now reports the limit and names the option.
 - `killdiff --version` and `-v` print the package version. Help and the MCP server read the same constant, and a test keeps it equal to `package.json`.
+
+### Fixed
+- Sandboxes no longer link the whole `node_modules` directory. A pnpm workspace run could rewrite the real tree through the link (pnpm's pre-run install re-pointed workspace links into the sandbox, which was then deleted), and pnpm 12 refused to run tests under a linked `node_modules`. Each sandbox now rebuilds the directory, links package contents, copies pnpm state, and re-points links that target the repository at the sandbox copy, so workspace-package mutants are actually exercised.
+- Sandbox cleanup unlinks every link before removing the directory.
 
 ### Changed
 - README now leads with the problem, a 30-second quick start with recorded output, and install options.

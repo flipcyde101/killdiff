@@ -74,6 +74,9 @@ npx killdiff main...HEAD --sarif > killdiff.sarif
 
 # Override the test runner explicitly
 npx killdiff main...HEAD --cmd "pytest -q"
+
+# Allow a slow suite (80 s baseline) up to 3 minutes per run
+npx killdiff main...HEAD --cmd "go test ./..." --timeout 180000
 ```
 
 ---
@@ -111,8 +114,8 @@ npx killdiff main...HEAD --cmd "pytest -q"
 
 - **Diff-only scope:** Parses `git diff --unified=0` so only executable code on changed lines is mutated (skips test files, comments, strings, imports, and type declarations).
 - **Polyglot on Day 1:** Mutates TypeScript/JavaScript, Python, Go, and Rust across boundary (`>=`/`>`, `<=`/`<`), equality (`===`/`!==`, `==`/`!=`), logical (`&&`/`||`, `and`/`or`), boolean (`true`/`false`, `True`/`False`), and arithmetic (`+`/`-`) operators.
-- **Isolated parallel sandboxes:** Never edits your real working tree. Creates ephemeral temp workspaces symlinking/junctioning `node_modules`/`.venv`/`target` for fast setup and cleans up automatically.
-- **Baseline & timeout guards:** Verifies baseline tests pass before mutating, caps runs with `--max 25`, and terminates infinite-loop mutants cleanly as `TIMEOUT` (counted as killed).
+- **Isolated parallel sandboxes:** Never edits your real working tree. Creates ephemeral temp workspaces and cleans up automatically. Each sandbox rebuilds `node_modules` as its own directory, linking package contents and re-pointing workspace links at the sandbox copy, so pnpm or npm workspace writes stay in the sandbox and mutants in workspace packages are tested. `.venv` and `target` are linked. Cleanup removes links without following them.
+- **Baseline & timeout guards:** Verifies baseline tests pass before mutating, caps runs with `--max 25`, and terminates infinite-loop mutants cleanly as `TIMEOUT` (counted as killed). The baseline limit defaults to 60 s and each mutant gets 2.5x the baseline time; `--timeout <ms>` sets both.
 
 ---
 

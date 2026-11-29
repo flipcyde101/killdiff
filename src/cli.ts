@@ -18,6 +18,7 @@ export interface ParsedCliArgs {
   maxMutants: number;
   concurrency: number;
   failUnder?: number;
+  timeoutMs?: number;
   format: "terminal" | "json" | "markdown" | "sarif";
 }
 
@@ -34,12 +35,17 @@ Options:
   --max <n>                         Maximum mutants to run (default: 25)
   --concurrency <n>                 Parallel worker sandboxes (default: 4)
   --fail-under <pct>                Exit code 1 if mutation score is below <pct> (0-100)
+  --timeout <ms>                    Time limit for the baseline run and each mutant run
+                                    (default: 60000 baseline, 2.5x baseline per mutant)
   --json                            Output JSON report
   --markdown                        Output Markdown PR summary table
   --sarif                           Output SARIF 2.1.0 report
   -h, --help                        Show this help
   -v, --version                     Show version`);
 }
+
+const MIN_TIMEOUT_MS = 1_000;
+const MAX_TIMEOUT_MS = 86_400_000;
 
 function requireVal(argv: string[], i: number, flag: string): string {
   const v = argv[i + 1];
@@ -99,6 +105,15 @@ export function parseCliArgs(argv: string[]): ParsedCliArgs {
       const n = Number(requireVal(argv, i, "--concurrency"));
       if (!Number.isInteger(n) || n < 1 || n > 16) throw new Error("--concurrency must be an integer 1..16");
       parsed.concurrency = n;
+      explicitRunOption = true;
+      i++;
+    } else if (arg === "--timeout") {
+      const raw = requireVal(argv, i, "--timeout");
+      const n = Number(raw);
+      if (!/^[0-9]+$/.test(raw.trim()) || !Number.isSafeInteger(n) || n < MIN_TIMEOUT_MS || n > MAX_TIMEOUT_MS) {
+        throw new Error(`--timeout must be an integer number of milliseconds ${MIN_TIMEOUT_MS}..${MAX_TIMEOUT_MS}`);
+      }
+      parsed.timeoutMs = n;
       explicitRunOption = true;
       i++;
     } else if (arg === "--fail-under") {
@@ -161,6 +176,7 @@ async function main(): Promise<void> {
             range: args.range ?? "working-tree",
             concurrency: args.concurrency,
             maxMutants: args.maxMutants,
+            timeoutMs: args.timeoutMs,
           });
         })();
 

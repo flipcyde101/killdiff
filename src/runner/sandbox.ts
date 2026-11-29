@@ -2,21 +2,28 @@ import { spawn, spawnSync } from "node:child_process";
 import {
   cpSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
+  statSync,
   symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join, relative } from "node:path";
 import { resolveContainedPath } from "../git/diff.js";
 import type { Mutant, MutantRunResult, MutantStatus, MutationReport } from "../types.js";
 
 const HEAVY_DEPENDENCY_DIRS = new Set(["node_modules", ".venv", "venv", "target"]);
+const DEFAULT_BASELINE_TIMEOUT_MS = 60_000;
+// Directories inside node_modules that are rebuilt per sandbox instead of linked, so that
+// package-manager writes (pnpm's pre-run install, state files, relinks) stay in the sandbox.
+const MAX_MIRROR_DEPTH = 4;
 const SKIP_COPY_DIRS = new Set([".git", ".next", ".nuxt", "coverage", ".superpowers"]);
 
 export interface RunMutationSuiteOptions {
@@ -90,13 +97,81 @@ function execShellCommand(
   });
 }
 
-function copyTreeLinkingDeps(srcDir: string, dstDir: string, depth = 0): void {
+interface SandboxContext {
+  repoReal: string;
+  sandboxDir: string;
+}
+
+function linkDirectory(target: string, dst: string): void {
+  symlinkSync(target, dst, process.platform === "win32" ? "junction" : "dir");
+}
+
+/** A link target inside the repository is re-pointed at the same path in the sandbox. */
+function sandboxTarget(target: string, ctx: SandboxContext): string {
+  const rel = relative(ctx.repoReal, target);
+  if (rel === "") return ctx.sandboxDir;
+  if (!rel.startsWith("..") && !isAbsolute(rel)) return join(ctx.sandboxDir, rel);
+  return target;
+}
+
+/**
+ * Rebuild a node_modules directory in the sandbox. Package contents are linked, but the
+ * directory structure, links and state files are the sandbox's own. Linking the whole
+ * node_modules let a sandboxed pnpm install rewrite the real tree (its workspace links then
+ * pointed into a sandbox that was deleted), and kept workspace links aimed at the unmutated
+ * original packages.
+ */
+function mirrorNodeModules(srcDir: string, dstDir: string, ctx: SandboxContext, depth = 0): void {
+  mkdirSync(dstDir, { recursive: true });
+  for (const entry of readdirSync(srcDir, { withFileTypes: true })) {
+    const src = join(srcDir, entry.name);
+    const dst = join(dstDir, entry.name);
+    if (entry.isSymbolicLink()) {
+      let target: string;
+      try {
+        target = realpathSync(src);
+      } catch {
+        continue; // dangling link: nothing to expose
+      }
+      const mapped = sandboxTarget(target, ctx);
+      if (statSync(target).isDirectory()) {
+        linkDirectory(mapped, dst);
+      } else {
+        try {
+          symlinkSync(mapped, dst, "file");
+        } catch {
+          cpSync(target, dst);
+        }
+      }
+      continue;
+    }
+    if (entry.isDirectory()) {
+      const structural = entry.name === "node_modules" || entry.name === ".pnpm" || entry.name.startsWith("@");
+      if (structural && depth < MAX_MIRROR_DEPTH) {
+        mirrorNodeModules(src, dst, ctx, depth + 1);
+      } else if (entry.name.startsWith(".pnpm-")) {
+        cpSync(src, dst, { recursive: true }); // small pnpm state directories, written during runs
+      } else {
+        linkDirectory(realpathSync(src), dst);
+      }
+      continue;
+    }
+    cpSync(src, dst);
+  }
+}
+
+function copyTreeLinkingDeps(srcDir: string, dstDir: string, ctx: SandboxContext, depth = 0): void {
   for (const entry of readdirSync(srcDir, { withFileTypes: true })) {
     if (depth === 0 && SKIP_COPY_DIRS.has(entry.name)) continue;
     if (entry.name === ".git") continue;
 
     const src = join(srcDir, entry.name);
     const dst = join(dstDir, entry.name);
+
+    if (entry.name === "node_modules" && (entry.isDirectory() || entry.isSymbolicLink())) {
+      mirrorNodeModules(realpathSync(src), dst, ctx);
+      continue;
+    }
 
     if (HEAVY_DEPENDENCY_DIRS.has(entry.name) && (entry.isDirectory() || entry.isSymbolicLink())) {
       try {
@@ -110,7 +185,7 @@ function copyTreeLinkingDeps(srcDir: string, dstDir: string, depth = 0): void {
 
     if (entry.isDirectory() && depth < 3) {
       mkdirSync(dst, { recursive: true });
-      copyTreeLinkingDeps(src, dst, depth + 1);
+      copyTreeLinkingDeps(src, dst, ctx, depth + 1);
       continue;
     }
 
@@ -121,10 +196,11 @@ function copyTreeLinkingDeps(srcDir: string, dstDir: string, depth = 0): void {
 function createIsolatedWorkspace(repoDir: string): string {
   const sandboxDir = mkdtempSync(join(tmpdir(), "killdiff-box-"));
   try {
-    copyTreeLinkingDeps(repoDir, sandboxDir, 0);
+    copyTreeLinkingDeps(repoDir, sandboxDir, { repoReal: realpathSync(repoDir), sandboxDir }, 0);
     return sandboxDir;
   } catch (err) {
     try {
+      detachLinks(sandboxDir);
       rmSync(sandboxDir, { recursive: true, force: true });
     } catch {
       // best effort cleanup
@@ -153,9 +229,32 @@ export function applyMutantToWorkspace(sandboxDir: string, mutant: Mutant): void
   writeFileSync(target, lines.join(eol), "utf8");
 }
 
+/** Remove every link in the sandbox without following it, so cleanup never reaches link targets. */
+function detachLinks(dir: string): void {
+  let entries;
+  try {
+    entries = readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  for (const entry of entries) {
+    const path = join(dir, entry.name);
+    if (entry.isSymbolicLink() || lstatSync(path).isSymbolicLink()) {
+      try {
+        unlinkSync(path);
+      } catch {
+        // retried by removeDirSafe
+      }
+    } else if (entry.isDirectory()) {
+      detachLinks(path);
+    }
+  }
+}
+
 async function removeDirSafe(dir: string): Promise<void> {
   for (let i = 0; i < 10; i++) {
     try {
+      detachLinks(dir);
       rmSync(dir, { recursive: true, force: true });
       if (!existsSync(dir)) return;
     } catch {
@@ -191,11 +290,17 @@ export async function runMutationSuite(opts: RunMutationSuiteOptions): Promise<M
   let baselineMs = 0;
   try {
     baselineSandbox = createIsolatedWorkspace(opts.repoDir);
-    const baseRun = await execShellCommand(opts.testCmd, baselineSandbox, opts.timeoutMs ?? 60_000);
+    const baselineTimeout = opts.timeoutMs ?? DEFAULT_BASELINE_TIMEOUT_MS;
+    const baseRun = await execShellCommand(opts.testCmd, baselineSandbox, baselineTimeout);
     baselineMs = baseRun.durationMs;
-    if (baseRun.timedOut || baseRun.exitCode !== 0) {
+    if (baseRun.timedOut) {
       throw new Error(
-        `Baseline test command failed (exit ${baseRun.exitCode}${baseRun.timedOut ? ", timed out" : ""}): "${opts.testCmd}". Fix baseline tests before running killdiff.`
+        `Baseline test command timed out after ${baselineTimeout} ms: "${opts.testCmd}". Raise the limit with --timeout <ms> for slow suites.`
+      );
+    }
+    if (baseRun.exitCode !== 0) {
+      throw new Error(
+        `Baseline test command failed (exit ${baseRun.exitCode}): "${opts.testCmd}". Fix baseline tests before running killdiff.`
       );
     }
   } finally {
