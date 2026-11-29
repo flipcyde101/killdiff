@@ -87,10 +87,11 @@ describe("isolated parallel sandbox runner & timeouts (Review Focus #2, #3, #4)"
       repoDir: repo,
       mutants,
       testCmd: `"${process.execPath}" test.mjs`,
-      timeoutMs: 600,
+      // Applies to the baseline too, so it must allow a slow Node start on a busy machine.
+      timeoutMs: 5_000,
     });
 
     expect(report.results[0].status).toBe("TIMEOUT");
     expect(report.killed).toBe(1);
-  }, 15_000);
+  }, 30_000);
 });
