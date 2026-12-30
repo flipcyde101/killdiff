@@ -1,6 +1,18 @@
-# killdiff
+![killdiff by CydeWork Labs. Would your tests catch it?](docs/cover.webp)
 
-**Zero-config polyglot diff-only mutation tester that catches hollow AI-generated tests in seconds. CLI, stdio MCP server (`verify_diff_tests`), and GitHub Action with zero runtime dependencies.**
+**Would your tests catch a refund denied at the exact limit?** In the [sample policy](src/demo/fixture.ts), a support agent can approve a refund up to and including $500. Change `amount <= 500` to `amount < 500` and this test still passes.
+
+```js
+assert.equal(typeof canApproveRefund(100, "support", false), "boolean");
+```
+
+It checks the type and never reaches the boundary. This assertion catches the regression.
+
+```js
+assert.equal(canApproveRefund(500, "support", false), true);
+```
+
+killdiff makes small changes to the lines in your diff, reruns your tests in an isolated copy and reports the changes that went undetected. [Try the refund demo](#30-second-quick-start) or use the CLI, MCP server or GitHub Action on your own changes.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Node >=24](https://img.shields.io/badge/node-%3E%3D24.0.0-brightgreen.svg)](https://nodejs.org)
@@ -10,14 +22,6 @@
 [![Watch the 15-second killdiff demo](https://github.com/flipcyde101/killdiff/releases/download/v0.1.0/killdiff-poster.png)](https://github.com/flipcyde101/killdiff/releases/download/v0.1.0/killdiff-demo.mp4)
 
 [Watch the 15-second killdiff demo (MP4)](https://github.com/flipcyde101/killdiff/releases/download/v0.1.0/killdiff-demo.mp4)
-
----
-
-## The problem
-
-An AI coding agent hands back a pull request with new code and new tests. The tests pass and coverage looks fine. But a test that runs a line is not a test that checks it: if you flip `<=` to `<` in the new code and every test still passes, the tests prove nothing about that line.
-
-killdiff finds those hollow tests. It makes small logic changes (mutants) to **only the lines your diff touched**, reruns your tests against each one in an isolated copy of the repo, and lists every change your tests failed to notice. Because it only looks at the diff, it finishes in seconds instead of the minutes or hours a whole-repo mutation run takes.
 
 ## 30-second quick start
 
@@ -44,7 +48,7 @@ Score: 25% (3 killed, 9 survived, 0 timeout)
     • SURVIVED [BOOLEAN] src/auth.mjs:5 (false -> true) | return false;
 ```
 
-Nine of twelve logic changes went unnoticed, so those tests would not catch a real bug on those lines. The demo repo and its scenario are simulated; the mutation run and the numbers are real.
+The sample tests missed nine of twelve changes, including the refund boundary. The scenario is synthetic. The counts come from running the tests against the modified code.
 
 Then point it at your own branch:
 
